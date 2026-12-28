@@ -36,7 +36,11 @@ APY_DECIMALS: Final[int] = 6
 
 ROOT: Final[Path] = Path(__file__).resolve().parent
 OUTPUT_PATH: Final[Path] = ROOT / "Data" / "juplend-apy.json"
+README_PATH: Final[Path] = ROOT / "README.md"
 KEYS_PATH: Final[Path] = ROOT / "turso_keys"
+README_START: Final[str] = "<!-- json-shape:start -->"
+README_END: Final[str] = "<!-- json-shape:end -->"
+SHAPE_ROWS: Final[int] = 2
 KEY_NAMES: Final[dict[str, str]] = {
     "read": "TURSO_READ_TOKEN",
     "libsql": "TURSO_URL",
@@ -200,11 +204,12 @@ def make_document(rows: Sequence[Sequence[Any]]) -> dict[str, Any]:
         for stamp, values in days:
             apy = apy_value(values[index])
             if apy is not None:
-                history.append({"date": stamp[:10], "apy%": apy})
+                history.append({"date": stamp[:10], "apy": apy})
         series[symbol] = {"history": history}
     meta: dict[str, Any] = {
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": TABLE,
+        "apy_unit": "percent",
         "series_count": len(SYMBOLS),
         "day_count": len(days),
         "first_date": dates[0] if dates else None,
@@ -224,6 +229,73 @@ def series_match(path: Path, document: dict[str, Any]) -> bool:
     return existing.get("series") == document["series"]
 
 
+def readme_preview(document: dict[str, Any]) -> dict[str, Any]:
+    """Return the short document for the README JSON shape block."""
+    symbol = SYMBOLS[0]
+    history = document["series"][symbol]["history"]
+    return {
+        "meta": document["meta"],
+        "series": {symbol: {"history": history[-SHAPE_ROWS:]}},
+    }
+
+
+def render_document(document: dict[str, Any]) -> str:
+    """Return the JSON text, with one line per history row."""
+    lines = ["{", ' "meta": {']
+    meta_items = list(document["meta"].items())
+    for index, (key, value) in enumerate(meta_items):
+        comma = "," if index < len(meta_items) - 1 else ""
+        lines.append(f"  {json.dumps(key)}: {json.dumps(value)}{comma}")
+    lines.append(" },")
+    lines.append(' "series": {')
+    series_items = list(document["series"].items())
+    for series_index, (symbol, entry) in enumerate(series_items):
+        series_comma = "," if series_index < len(series_items) - 1 else ""
+        rows = entry["history"]
+        lines.append(f"  {json.dumps(symbol)}: {{")
+        lines.append('   "history": [')
+        for row_index, row in enumerate(rows):
+            comma = "," if row_index < len(rows) - 1 else ""
+            pairs = ", ".join(
+                f"{json.dumps(key)}: {json.dumps(value)}"
+                for key, value in row.items()
+            )
+            lines.append(f"    {{ {pairs} }}{comma}")
+        lines.append("   ]")
+        lines.append(f"  }}{series_comma}")
+    lines.extend([" }", "}"])
+    return "\n".join(lines)
+
+
+def shape_block(document: dict[str, Any]) -> str:
+    """Return the fenced JSON block for the README."""
+    preview = readme_preview(document)
+    return "```json\n" + render_document(preview) + "\n```"
+
+
+def update_readme(document: dict[str, Any]) -> bool:
+    """Write the JSON shape block in the README. Return True on a change."""
+    if not README_PATH.is_file():
+        return False
+    text = README_PATH.read_text(encoding="utf-8")
+    start = text.find(README_START)
+    end = text.find(README_END)
+    if start < 0 or end < start:
+        return False
+    block = shape_block(document)
+    new_text = (
+        text[: start + len(README_START)]
+        + "\n"
+        + block
+        + "\n"
+        + text[end:]
+    )
+    if new_text == text:
+        return False
+    README_PATH.write_text(new_text, encoding="utf-8")
+    return True
+
+
 def main() -> int:
     """Fetch the data and write the JSON file."""
     try:
@@ -237,7 +309,7 @@ def main() -> int:
     if OUTPUT_PATH.is_file() and series_match(OUTPUT_PATH, document):
         print(f"No change. {OUTPUT_PATH} is current.")
         return 0
-    text = json.dumps(document, indent=2) + "\n"
+    text = render_document(document) + "\n"
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.write_text(text, encoding="utf-8")
     meta = document["meta"]
@@ -245,6 +317,8 @@ def main() -> int:
         f"Wrote {OUTPUT_PATH} with {meta['series_count']} series "
         f"and {meta['day_count']} days."
     )
+    if update_readme(document):
+        print(f"Updated the JSON shape block in {README_PATH}.")
     return 0
 
 

@@ -39,12 +39,13 @@ jobs:
 
       - name: Commit the JSON
         run: |
-          if [ -z "$(git status --porcelain -- Data/juplend-apy.json)" ]; then
-            echo "No change in Data/juplend-apy.json."
+          FILES="Data/juplend-apy.json README.md"
+          if [ -z "$(git status --porcelain -- $FILES)" ]; then
+            echo "No change in the JSON file or the README."
             exit 0
           fi
           git config user.name "DockPort_worker"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Data/juplend-apy.json
+          git add $FILES
           git commit -m "Update APY data"
           git push

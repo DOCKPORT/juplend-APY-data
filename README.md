@@ -42,32 +42,39 @@ https://raw.githubusercontent.com/DOCKPORT/juplend-APY-data/main/Data/juplend-ap
 Fetch the raw URL with any HTTP client. The file needs no headers.
 
 - Simple `GET` request. Parse the JSON body.
-- Read `meta` for `generated_utc`, `first_date`, and `last_date`.
+- Read `meta` for `apy_unit`, `generated_utc`, `first_date`, and `last_date`.
 - Read `series[SYMBOL].history` for the daily rows.
-- Each row holds `date` in `YYYY-MM-DD` form and `apy%` as a percent value.
+- Each row holds `date` in `YYYY-MM-DD` form and `apy`. The `meta.apy_unit`
+  field states that the unit is a percentage.
 
 ## JSON shape
 
+The block shows the current `meta` object and the 2 latest rows of the `USDC`
+series. The daily update keeps this block in step with the JSON file.
+
+<!-- json-shape:start -->
 ```json
 {
-  "meta": {
-    "generated_utc": "2026-12-28T19:52:44Z",
-    "source": "RatesTotalAPYPlot",
-    "series_count": 8,
-    "day_count": 37,
-    "first_date": "2026-11-22",
-    "last_date": "2026-12-28"
-  },
-  "series": {
-    "USDC": {
-      "history": [
-        { "date": "2026-11-22", "apy%": 4.101896 },
-        { "date": "2026-11-23", "apy%": 4.237316 }
-      ]
-    }
+ "meta": {
+  "generated_utc": "2026-12-28T21:27:48Z",
+  "source": "RatesTotalAPYPlot",
+  "apy_unit": "percent",
+  "series_count": 8,
+  "day_count": 37,
+  "first_date": "2026-11-22",
+  "last_date": "2026-12-28"
+ },
+ "series": {
+  "USDC": {
+   "history": [
+    { "date": "2026-12-27", "apy": 4.466891 },
+    { "date": "2026-12-28", "apy": 4.372913 }
+   ]
   }
+ }
 }
 ```
+<!-- json-shape:end -->
 
 ## Data
 
