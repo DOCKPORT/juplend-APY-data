@@ -56,7 +56,7 @@ series. The daily update keeps this block in step with the JSON file.
 ```json
 {
  "meta": {
-  "generated_utc": "2026-12-28T21:27:48Z",
+  "generated_utc": "2026-12-28T21:48:33Z",
   "source": "RatesTotalAPYPlot",
   "apy_unit": "percent",
   "series_count": 8,
