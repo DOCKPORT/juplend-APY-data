@@ -2,8 +2,6 @@
 
 Free APY history for Jupiter Lend Earn tokens on Solana, as one public JSON file.
 
-Jupiter Lend shows today's rates only. This project keeps the full record. Use
-the file as a data source for charts, alerts, spread checks, and research.
 
 ## Endpoint
 
@@ -22,7 +20,6 @@ https://raw.githubusercontent.com/DOCKPORT/juplend-APY-data/main/Data/juplend-ap
 - History from 22 November 2026.
 - One new point each day.
 - A flat JSON file that any app, script, or sheet can read.
-- No gaps filled with guesses. A missing day stays missing.
 
 ## Currencies
 
