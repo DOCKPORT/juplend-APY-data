@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Fetch the Juplend total APY history from Turso and write the JSON file."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from collections.abc import Sequence
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Final
+
+import requests
+
+TIMEOUT_SECONDS: Final[float] = 20.0
+MAX_RETRIES: Final[int] = 2
+RETRY_STATUS: Final[frozenset[int]] = frozenset({429, 502, 503, 504})
+RETRY_PAUSE_SECONDS: Final[float] = 2.0
+
+PIPELINE_PATH: Final[str] = "/v2/pipeline"
+URL_PREFIXES: Final[tuple[str, ...]] = ("libsql://", "turso://", "https://", "http://")
+TABLE: Final[str] = "RatesTotalAPYPlot"
+SYMBOLS: Final[tuple[str, ...]] = (
+    "USDC",
+    "USDT",
+    "USDS",
+    "USDG",
+    "USDGO",
+    "JUPUSD",
+    "SOL",
+    "EURC",
+)
+APY_DECIMALS: Final[int] = 6
+
+ROOT: Final[Path] = Path(__file__).resolve().parent
+OUTPUT_PATH: Final[Path] = ROOT / "Data" / "juplend-apy.json"
+KEYS_PATH: Final[Path] = ROOT / "turso_keys"
+KEY_NAMES: Final[dict[str, str]] = {
+    "read": "TURSO_READ_TOKEN",
+    "libsql": "TURSO_URL",
+}
+COLUMNS: Final[str] = ", ".join(
+    ("fetched_at", *(symbol.lower() for symbol in SYMBOLS))
+)
+SELECT_SQL: Final[str] = f"SELECT {COLUMNS} FROM {TABLE} ORDER BY fetched_at"
+
+
+class BuildError(RuntimeError):
+    """Raised when the data fetch or the JSON write fails."""
+
+
+def read_keys_file(path: Path) -> dict[str, str]:
+    """Return the key values from the local turso_keys file.
+
+    The token line uses the "read: <token>" form. The URL line is a bare
+    database URL, such as "libsql://host".
+    """
+    if not path.is_file():
+        return {}
+    values: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        if text.startswith(URL_PREFIXES):
+            values["libsql"] = text
+            continue
+        name, separator, value = text.partition(":")
+        key = name.strip().lower()
+        if separator and key in KEY_NAMES:
+            values[key] = value.strip()
+    return values
+
+
+def credentials() -> tuple[str, str]:
+    """Return the Turso URL and read token. Use the local file as a fallback."""
+    url = os.getenv("TURSO_URL", "").strip()
+    token = os.getenv("TURSO_READ_TOKEN", "").strip()
+    if not url or not token:
+        local = read_keys_file(KEYS_PATH)
+        url = url or local.get("libsql", "")
+        token = token or local.get("read", "")
+    if not url or not token:
+        raise BuildError(
+            "Missing Turso credentials. Set TURSO_URL and TURSO_READ_TOKEN, "
+            "or add the libsql and read lines to turso_keys."
+        )
+    return url, token
+
+
+def endpoint_url(url: str) -> str:
+    """Return the https pipeline URL for the database."""
+    cleaned = url.strip().rstrip("/")
+    for prefix in ("libsql://", "turso://"):
+        if cleaned.startswith(prefix):
+            return "https://" + cleaned[len(prefix) :] + PIPELINE_PATH
+    return cleaned + PIPELINE_PATH
+
+
+def cell_value(cell: dict[str, Any]) -> Any:
+    """Return the Python value of one Turso result cell."""
+    kind = cell.get("type")
+    value = cell.get("value")
+    if kind == "null" or value is None:
+        return None
+    if kind == "integer":
+        return int(value)
+    if kind == "real":
+        return float(value)
+    return value
+
+def query_rows(url: str, token: str) -> list[list[Any]]:
+    """Run the select statement and return all rows."""
+    body = {
+        "requests": [
+            {"type": "execute", "stmt": {"sql": SELECT_SQL}},
+            {"type": "close"},
+        ]
+    }
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    target = endpoint_url(url)
+    response: requests.Response | None = None
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            response = requests.post(
+                target, json=body, headers=headers, timeout=TIMEOUT_SECONDS
+            )
+        except requests.RequestException as error:
+            if attempt >= MAX_RETRIES:
+                raise BuildError(f"Turso request failed: {error}") from error
+            time.sleep(RETRY_PAUSE_SECONDS)
+            continue
+        if response.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
+            time.sleep(RETRY_PAUSE_SECONDS)
+            continue
+        break
+
+    if response is None:
+        raise BuildError("Turso request failed: no response.")
+    if response.status_code != 200:
+        raise BuildError(
+            f"Turso returned status {response.status_code}: "
+            f"{response.text[:200]}"
+        )
+    try:
+        payload = response.json()
+    except ValueError as error:
+        raise BuildError("Turso response is not valid JSON.") from error
+
+    results = payload.get("results") if isinstance(payload, dict) else None
+    if not isinstance(results, list) or not results:
+        raise BuildError("Turso response has no results.")
+    first = results[0]
+    if isinstance(first, dict) and first.get("type") == "error":
+        message = (first.get("error") or {}).get("message", "unknown error")
+        raise BuildError(f"Turso query failed: {message}")
+
+    result = first.get("response", {}).get("result", {})
+    raw_rows = result.get("rows") or []
+    return [[cell_value(cell) for cell in row] for row in raw_rows]
+
+
+def daily_rows(rows: Sequence[Sequence[Any]]) -> list[tuple[str, list[Any]]]:
+    """Keep one row per day: the last fetched_at of that day."""
+    by_date: dict[str, tuple[str, list[Any]]] = {}
+    for row in rows:
+        stamp = str(row[0] or "").strip()
+        if len(stamp) < 10:
+            continue
+        day = stamp[:10]
+        values = list(row[1:])
+        current = by_date.get(day)
+        if current is None or stamp >= current[0]:
+            by_date[day] = (stamp, values)
+    return [by_date[day] for day in sorted(by_date)]
+
+
+def apy_value(value: Any) -> float | None:
+    """Return a rounded APY number, or None for an empty or invalid value."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(number, APY_DECIMALS)
+
+
+def make_document(rows: Sequence[Sequence[Any]]) -> dict[str, Any]:
+    """Return the JSON document."""
+    days = daily_rows(rows)
+    dates = [stamp[:10] for stamp, _ in days]
+    series: dict[str, dict[str, Any]] = {}
+    for index, symbol in enumerate(SYMBOLS):
+        history = []
+        for stamp, values in days:
+            apy = apy_value(values[index])
+            if apy is not None:
+                history.append({"date": stamp[:10], "apy": apy})
+        series[symbol] = {"name": symbol, "history": history}
+    meta: dict[str, Any] = {
+        "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": TABLE,
+        "series_count": len(SYMBOLS),
+        "day_count": len(days),
+        "first_date": dates[0] if dates else None,
+        "last_date": dates[-1] if dates else None,
+    }
+    return {"meta": meta, "series": series}
+
+
+def series_match(path: Path, document: dict[str, Any]) -> bool:
+    """Return True when the file holds the same series data."""
+    try:
+        existing = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(existing, dict):
+        return False
+    return existing.get("series") == document["series"]
+
+
+def main() -> int:
+    """Fetch the data and write the JSON file."""
+    try:
+        url, token = credentials()
+        rows = query_rows(url, token)
+    except BuildError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
+    document = make_document(rows)
+    if OUTPUT_PATH.is_file() and series_match(OUTPUT_PATH, document):
+        print(f"No change. {OUTPUT_PATH} is current.")
+        return 0
+    text = json.dumps(document, indent=2) + "\n"
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PATH.write_text(text, encoding="utf-8")
+    meta = document["meta"]
+    print(
+        f"Wrote {OUTPUT_PATH} with {meta['series_count']} series "
+        f"and {meta['day_count']} days."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

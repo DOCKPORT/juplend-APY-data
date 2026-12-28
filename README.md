@@ -1,61 +1,86 @@
 # juplend-APY-data
 
-A public JSON file with the full total APY history for Jupiter Lend Earn tokens.
+Free APY history for Jupiter Lend Earn tokens on Solana, as one public JSON file.
 
-Anyone can use the file as a data source. Fetch the raw GitHub URL of the JSON
-file. No key and no request limit apply.
+Jupiter Lend shows today's rates only. This project keeps the full record. Use
+the file as a data source for charts, alerts, spread checks, and research.
 
-## What it does
+## Endpoint
 
-- Lists every currency with its complete daily total APY history.
-- Starts from the first recorded day and adds one row each day.
-- Keeps the data in one static JSON file that any app can read.
+```text
+https://raw.githubusercontent.com/DOCKPORT/juplend-APY-data/main/Data/juplend-apy.json
+```
 
-## Data source
+- No API key.
+- No request limit.
+- No signup.
+- One JSON file for every currency.
 
-The data comes from the `RatesTotalAPYPlot` table in the shared Turso
-database. The same database serves [mr.juplend](https://github.com/DOCKPORT/mr.juplend).
+## What you get
 
-The table holds one row per day:
+- Daily total APY for 8 currencies.
+- History from 22 November 2026.
+- One new point each day.
+- A flat JSON file that any app, script, or sheet can read.
+- No gaps filled with guesses. A missing day stays missing.
 
-- `fetched_at` is the primary key and the time stamp of the snapshot.
-- Each currency has its own column: `usdc`, `usdt`, `usds`, `usdg`, `usdgo`,
-  `jupusd`, `sol`, `eurc`.
-- Each value is the total APY for that currency on that day.
+## Currencies
 
-The file holds total APY only. Pool size, liquidity, and utilization data stay
-out of scope.
+| Symbol | Token |
+| --- | --- |
+| `USDC` | USD Coin |
+| `USDT` | Tether USD |
+| `USDS` | Sky Dollar |
+| `USDG` | Global Dollar |
+| `USDGO` | USDGO |
+| `JUPUSD` | Jupiter USD |
+| `SOL` | Solana |
+| `EURC` | Euro Coin |
+
+## How to use it
+
+Fetch the raw URL with any HTTP client. The file needs no headers.
+
+- Simple `GET` request. Parse the JSON body.
+- Read `meta` for `generated_utc`, `first_date`, and `last_date`.
+- Read `series[SYMBOL].history` for the daily rows.
+- Each row holds `date` in `YYYY-MM-DD` form and `apy` as a percent value.
 
 ## JSON shape
 
-- `meta` holds `generated_utc` and `series_count`.
-- `series` holds one entry per currency, keyed by the symbol in upper case.
-- Each series holds `name` and `history`.
-- Each `history` row holds the date and the total APY value.
-- A day with no value gives a gap. The build does not invent values.
+```json
+{
+  "meta": {
+    "generated_utc": "2026-12-28T19:52:44Z",
+    "source": "RatesTotalAPYPlot",
+    "series_count": 8,
+    "day_count": 37,
+    "first_date": "2026-11-22",
+    "last_date": "2026-12-28"
+  },
+  "series": {
+    "USDC": {
+      "name": "USDC",
+      "history": [
+        { "date": "2026-11-22", "apy": 4.101896 },
+        { "date": "2026-11-23", "apy": 4.237316 }
+      ]
+    }
+  }
+}
+```
 
-## Update flow
+## Data
 
-- A GitHub Actions workflow runs one time each day.
-- The workflow reads the Turso URL and the read token from GitHub secrets.
-- The workflow queries all rows in `RatesTotalAPYPlot`.
-- The workflow writes the JSON file and commits it to this repository.
-- The raw GitHub URL then serves the new file.
+The rates come from the Jupiter Lend API. The APY value is total APY: supply
+APY plus rewards APY. Records come from our own daily snapshots.
 
-## Secrets
+Related project: [mr.juplend](https://github.com/DOCKPORT/mr.juplend) shows the
+latest rates and history charts.
 
-The workflow uses these repository secrets:
+## Notes
 
-- `TURSO_DATABASE_URL` holds the database URL.
-- `TURSO_READ_TOKEN` holds the read token.
+- The file is updated one time each day.
+- Values are for information only. They are not financial advice.
+- The data is free to use.
 
-Credentials stay in secrets. The repository and the JSON file hold no
-credentials. The `.gitignore` file excludes the local `turso_keys` file.
-
-## Status
-
-The project is at the start:
-
-- The JSON path and file name are not set.
-- The build script is not written.
-- The workflow file is not written.
