@@ -60,7 +60,6 @@ Fetch the raw URL with any HTTP client. The file needs no headers.
   },
   "series": {
     "USDC": {
-      "name": "USDC",
       "history": [
         { "date": "2026-11-22", "apy": 4.101896 },
         { "date": "2026-11-23", "apy": 4.237316 }

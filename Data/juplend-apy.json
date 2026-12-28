@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_utc": "2026-12-28T19:53:14Z",
+    "generated_utc": "2026-12-28T20:43:01Z",
     "source": "RatesTotalAPYPlot",
     "series_count": 8,
     "day_count": 37,
@@ -9,7 +9,6 @@
   },
   "series": {
     "USDC": {
-      "name": "USDC",
       "history": [
         {
           "date": "2026-11-22",
@@ -162,7 +161,6 @@
       ]
     },
     "USDT": {
-      "name": "USDT",
       "history": [
         {
           "date": "2026-11-22",
@@ -315,7 +313,6 @@
       ]
     },
     "USDS": {
-      "name": "USDS",
       "history": [
         {
           "date": "2026-11-22",
@@ -468,7 +465,6 @@
       ]
     },
     "USDG": {
-      "name": "USDG",
       "history": [
         {
           "date": "2026-11-22",
@@ -621,7 +617,6 @@
       ]
     },
     "USDGO": {
-      "name": "USDGO",
       "history": [
         {
           "date": "2026-11-22",
@@ -774,7 +769,6 @@
       ]
     },
     "JUPUSD": {
-      "name": "JUPUSD",
       "history": [
         {
           "date": "2026-11-22",
@@ -927,7 +921,6 @@
       ]
     },
     "SOL": {
-      "name": "SOL",
       "history": [
         {
           "date": "2026-11-22",
@@ -1080,7 +1073,6 @@
       ]
     },
     "EURC": {
-      "name": "EURC",
       "history": [
         {
           "date": "2026-11-22",

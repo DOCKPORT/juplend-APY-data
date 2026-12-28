@@ -201,7 +201,7 @@ def make_document(rows: Sequence[Sequence[Any]]) -> dict[str, Any]:
             apy = apy_value(values[index])
             if apy is not None:
                 history.append({"date": stamp[:10], "apy": apy})
-        series[symbol] = {"name": symbol, "history": history}
+        series[symbol] = {"history": history}
     meta: dict[str, Any] = {
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": TABLE,
