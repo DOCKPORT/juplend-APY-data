@@ -200,7 +200,7 @@ def make_document(rows: Sequence[Sequence[Any]]) -> dict[str, Any]:
         for stamp, values in days:
             apy = apy_value(values[index])
             if apy is not None:
-                history.append({"date": stamp[:10], "apy": apy})
+                history.append({"date": stamp[:10], "apy%": apy})
         series[symbol] = {"history": history}
     meta: dict[str, Any] = {
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

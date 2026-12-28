@@ -44,7 +44,7 @@ Fetch the raw URL with any HTTP client. The file needs no headers.
 - Simple `GET` request. Parse the JSON body.
 - Read `meta` for `generated_utc`, `first_date`, and `last_date`.
 - Read `series[SYMBOL].history` for the daily rows.
-- Each row holds `date` in `YYYY-MM-DD` form and `apy` as a percent value.
+- Each row holds `date` in `YYYY-MM-DD` form and `apy%` as a percent value.
 
 ## JSON shape
 
@@ -61,8 +61,8 @@ Fetch the raw URL with any HTTP client. The file needs no headers.
   "series": {
     "USDC": {
       "history": [
-        { "date": "2026-11-22", "apy": 4.101896 },
-        { "date": "2026-11-23", "apy": 4.237316 }
+        { "date": "2026-11-22", "apy%": 4.101896 },
+        { "date": "2026-11-23", "apy%": 4.237316 }
       ]
     }
   }
