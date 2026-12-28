@@ -1,0 +1,50 @@
+name: Update APY data
+
+on:
+  schedule:
+    # 01:00 UTC every day. One hour after the mr.juplend run at 00:00 UTC.
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: juplend-apy-data-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Fetch and write the JSON
+        env:
+          TURSO_URL: ${{ secrets.TURSO_URL }}
+          TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
+        run: python build.py
+
+      - name: Commit the JSON
+        run: |
+          if [ -z "$(git status --porcelain -- Data/juplend-apy.json)" ]; then
+            echo "No change in Data/juplend-apy.json."
+            exit 0
+          fi
+          git config user.name "DockPort_worker"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Data/juplend-apy.json
+          git commit -m "Update APY data"
+          git push
