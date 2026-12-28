@@ -14,7 +14,7 @@ https://raw.githubusercontent.com/DOCKPORT/juplend-APY-data/main/Data/juplend-ap
 - No API key.
 - No request limit.
 - No signup.
-- One JSON file for every currency.
+
 
 ## What you get
 
