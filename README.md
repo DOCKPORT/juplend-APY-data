@@ -53,19 +53,19 @@ series. The daily update keeps this block in step with the JSON file.
 ```json
 {
  "meta": {
-  "generated_utc": "2026-12-29T07:55:14Z",
+  "generated_utc": "2026-12-30T07:39:54Z",
   "source": "RatesTotalAPYPlot",
   "apy_unit": "percent",
   "series_count": 8,
-  "day_count": 38,
+  "day_count": 39,
   "first_date": "2026-11-22",
-  "last_date": "2026-12-29"
+  "last_date": "2026-12-30"
  },
  "series": {
   "USDC": {
    "history": [
-    { "date": "2026-12-28", "apy": 4.372913 },
-    { "date": "2026-12-29", "apy": 4.487786 }
+    { "date": "2026-12-29", "apy": 4.487786 },
+    { "date": "2026-12-30", "apy": 3.675952 }
    ]
   }
  }
