@@ -1,5 +1,7 @@
 # juplend-APY-data
 
+[![Update APY data](https://github.com/DOCKPORT/juplend-APY-data/actions/workflows/update-data.yml/badge.svg?branch=main)](https://github.com/DOCKPORT/juplend-APY-data/actions/workflows/update-data.yml)
+
 Free APY history for Jupiter Lend Earn tokens on Solana, as one public JSON file.
 
 
